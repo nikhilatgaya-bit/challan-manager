@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1976D2">
+  <title>Challan Manager</title>
+
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Challan Manager">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+  <style>
+    :root { color-scheme: light dark; }
+    html, body { margin: 0; height: 100%; background: #F5F7FA; overflow: hidden; }
+    @media (prefers-color-scheme: dark) { html, body { background: #121212; } }
+
+    #app {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+
+    #splash {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 24px;
+      background: #1976D2;
+      color: #FFFFFF;
+      font-family: Roboto, "Segoe UI", Arial, sans-serif;
+      text-align: center;
+      transition: opacity .35s ease;
+    }
+    #splash.gone { opacity: 0; pointer-events: none; }
+    #splash img { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+    #splash h1 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+    #message { margin: 0; font-size: .95rem; opacity: .9; max-width: 320px; line-height: 1.45; }
+
+    .spinner {
+      width: 32px; height: 32px; border-radius: 50%;
+      border: 3px solid rgba(255,255,255,.3);
+      border-top-color: #FFFFFF;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .actions { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 280px; }
+    .actions[hidden] { display: none; }
+    .actions button, .actions a {
+      min-height: 46px; border-radius: 10px; border: 0;
+      font: inherit; font-weight: 600; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      text-decoration: none;
+    }
+    #retry { background: #FFFFFF; color: #1565C0; }
+    #direct { background: rgba(255,255,255,.16); color: #FFFFFF; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .spinner { animation: none; }
+      #splash { transition: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="splash" role="status" aria-live="polite">
+    <img src="icons/icon-192.png" alt="">
+    <h1>Delivery Challan Manager</h1>
+    <div class="spinner" id="spinner"></div>
+    <p id="message">Opening…</p>
+    <div class="actions" id="actions" hidden>
+      <button type="button" id="retry">Try again</button>
+      <a id="direct" target="_blank" rel="noopener">Open in browser</a>
+    </div>
+  </div>
+
+  <script>
+    /*
+     * The Apps Script web app this launcher opens.
+     * If the app ever gets a new deployment URL, change it here only.
+     */
+    const APP_URL =
+      "https://script.google.com/macros/s/AKfycbyPAz3bvbtzQ_iklRv93HNL0Qfb4z7bpYZ930GtxXU-WqvLoTng-PrKtJlaEqL5AVwYzg/exec";
+
+    const SLOW_AFTER_MS = 20000;
+
+    const splash = document.getElementById("splash");
+    const message = document.getElementById("message");
+    const spinner = document.getElementById("spinner");
+    const actions = document.getElementById("actions");
+
+    document.getElementById("direct").href = APP_URL;
+
+    let slowTimer = null;
+    let loaded = false;
+    let frame = null;
+
+    function showSplash(text, withActions) {
+      splash.classList.remove("gone");
+      message.textContent = text;
+      spinner.hidden = Boolean(withActions);
+      actions.hidden = !withActions;
+    }
+
+    function openApp() {
+      if (!navigator.onLine) {
+        showSplash("No internet connection. Connect and try again.", true);
+        return;
+      }
+      loaded = false;
+      showSplash("Opening…", false);
+      clearTimeout(slowTimer);
+      slowTimer = setTimeout(() => {
+        if (!loaded) {
+          showSplash("This is taking longer than usual.", true);
+        }
+      }, SLOW_AFTER_MS);
+
+      // A fresh frame each time, created with its address already set,
+      // so its "loaded" signal always means the app itself has loaded.
+      if (frame) frame.remove();
+      frame = document.createElement("iframe");
+      frame.id = "app";
+      frame.title = "Delivery Challan Manager";
+      frame.allow = "camera; clipboard-write";
+      frame.addEventListener("load", () => {
+        loaded = true;
+        clearTimeout(slowTimer);
+        splash.classList.add("gone");
+      });
+      frame.src = APP_URL;
+      document.body.insertBefore(frame, splash);
+    }
+
+    document.getElementById("retry").addEventListener("click", openApp);
+
+    // Back online while showing the offline message: open automatically.
+    window.addEventListener("online", () => {
+      if (!loaded) openApp();
+    });
+
+    openApp();
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("sw.js").catch(() => {});
+      });
+    }
+  </script>
+
+</body>
+</html>
